@@ -17,6 +17,12 @@ export default async function AppLayout({
     redirect("/login");
   }
 
+  const { data: member } = await supabase
+    .from("household_members")
+    .select("display_name")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b">
@@ -27,7 +33,7 @@ export default async function AppLayout({
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">
-              {user.email}
+              {member?.display_name ?? user.email}
             </span>
             <SignOutButton />
           </div>

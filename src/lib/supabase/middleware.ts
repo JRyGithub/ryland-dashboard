@@ -1,7 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+// /reset-password is intentionally excluded — it requires the session
+// established by the /auth/confirm code exchange, not anonymous access.
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth"];
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

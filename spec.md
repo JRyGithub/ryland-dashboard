@@ -34,10 +34,12 @@ Supabase is provisioned via the Vercel Marketplace integration so env vars sync 
 
 ## 5. Auth & Access Model
 
-- Supabase Auth, email + password. **No public signup route** — the two accounts are seeded directly in Supabase (or via a one-time invite).
+- Supabase Auth, email + password under the hood. **No public signup route** — the two accounts are seeded directly in Supabase (or via a one-time invite).
+- **Sign-in UI uses a username, not email.** Each `household_members` row has a unique `username`; the login form posts `{ username, password }` to a Next.js server action, which uses a service-role Supabase client (bypasses RLS, server-only — `SUPABASE_SERVICE_ROLE_KEY`, never exposed to the browser) to resolve `username → user_id → auth email`, then calls `signInWithPassword` with that email. The real email stays an internal implementation detail — useful for you as admin to do password resets via the Supabase dashboard — but is never shown in the UI.
 - Data is **household-shared**, not per-user-isolated: both accounts see the same transactions, bills, and todos. Each row still records `created_by` for attribution (e.g. "who added this").
-- Row Level Security policies restrict all tables to authenticated users belonging to the household (simplest: a `household_members` table with exactly two rows; policy checks `auth.uid()` is in it).
-- Session handling via `@supabase/ssr` in Next.js middleware — unauthenticated requests to any route except `/login` redirect to `/login`.
+- Row Level Security policies restrict all tables to authenticated users belonging to the household (simplest: a `household_members` table with exactly two rows; policy checks `auth.uid()` is in it). The username lookup itself happens *before* a session exists, so it necessarily runs through the service-role client rather than RLS.
+- Session handling via `@supabase/ssr` in Next.js middleware (`proxy.ts` in Next 16) — unauthenticated requests to any route except `/login` redirect to `/login`.
+- **Self-service password reset**: `/forgot-password` takes a username, resolves it the same way as sign-in, and calls Supabase's `resetPasswordForEmail` (a real email is sent via Supabase Auth's built-in mailer). The link routes through `/auth/confirm`, which exchanges the emailed code for a session, then lands on `/reset-password` to set a new password. The reset request always returns the same message regardless of whether the username exists, to avoid leaking valid usernames.
 
 ## 6. Data Model (draft)
 
@@ -45,7 +47,8 @@ Supabase is provisioned via the Vercel Marketplace integration so env vars sync 
 -- household_members: allowlist of the two auth.users ids
 household_members (
   user_id uuid primary key references auth.users(id),
-  display_name text not null
+  display_name text not null,
+  username text not null unique -- what's typed at /login
 )
 
 categories (

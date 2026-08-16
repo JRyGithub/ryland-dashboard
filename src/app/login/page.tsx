@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
-import { createClient } from "@/lib/supabase/client";
+import { signInWithUsername } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +21,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email address"),
+  username: z.string().min(1, "Username is required"),
   password: z.string().min(1, "Password is required"),
 });
 
@@ -40,11 +41,10 @@ export default function LoginPage() {
 
   async function onSubmit(values: LoginValues) {
     setError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword(values);
+    const result = await signInWithUsername(values.username, values.password);
 
-    if (error) {
-      setError(error.message);
+    if (result.error) {
+      setError(result.error);
       return;
     }
 
@@ -67,16 +67,16 @@ export default function LoginPage() {
               </Alert>
             )}
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="username">Username</Label>
               <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                {...register("email")}
+                id="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                {...register("username")}
               />
-              {errors.email && (
+              {errors.username && (
                 <p className="text-sm text-destructive">
-                  {errors.email.message}
+                  {errors.username.message}
                 </p>
               )}
             </div>
@@ -98,6 +98,14 @@ export default function LoginPage() {
               {isSubmitting ? "Signing in..." : "Sign in"}
             </Button>
           </form>
+          <p className="mt-4 text-center text-sm text-muted-foreground">
+            <Link
+              href="/forgot-password"
+              className="underline underline-offset-4"
+            >
+              Forgot password?
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>
