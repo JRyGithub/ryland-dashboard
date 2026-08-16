@@ -45,6 +45,12 @@ next-env.d.ts
 supabase/.temp
 
 # claude code local skill cache
-/.claude/
-/.agents/
+/.claude/*
+!/.claude/skills/
+/.claude/skills/*
+!/.claude/skills/code-style
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/code-style/
 /skills-lock.json

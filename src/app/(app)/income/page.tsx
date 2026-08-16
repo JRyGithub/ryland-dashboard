@@ -1,28 +1,33 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/server";
+import { getQueryClient } from "@/lib/query-client";
+import { fetchIncome, incomeKeys } from "@/infrastructure/queries/income";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  fetchMembers,
+  memberKeys,
+} from "@/infrastructure/queries/household-members";
+import { IncomeClient } from "./income-client";
 
-export default function IncomePage() {
+const IncomePage = async () => {
+  const supabase = await createClient();
+  const queryClient = getQueryClient();
+
+  await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: incomeKeys.all,
+      queryFn: () => fetchIncome(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: memberKeys.all,
+      queryFn: () => fetchMembers(supabase),
+    }),
+  ]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Income</h1>
-        <p className="text-sm text-muted-foreground">
-          Log monthly wages and one-off income per person (spec.md §7.2).
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Coming in phase 2</CardTitle>
-          <CardDescription>
-            Wage entries per person/month, ad-hoc other income, and a joint
-            vs. per-person view toggle.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <IncomeClient />
+    </HydrationBoundary>
   );
-}
+};
+
+export default IncomePage;
