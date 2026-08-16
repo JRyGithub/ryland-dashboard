@@ -90,7 +90,7 @@ bills (
   name text not null,
   amount numeric(10,2) not null,
   category_id uuid references categories(id),
-  due_day int, -- day of month, for recurring
+  due_day int, -- day of month, for recurring monthly bills; 31 means "last day of the month" (see §11)
   frequency text not null check (frequency in ('monthly','yearly','one_off')),
   due_date date, -- used when frequency = 'one_off' or as the yearly anchor date
   last_paid_on date, -- replaces the earlier is_paid boolean draft, see §11
@@ -198,10 +198,11 @@ the relevant query key on success, instead of `router.refresh()`.
    every later phase: the TanStack Query data-fetching pattern
    (`src/infrastructure/{hooks,queries}`, see §8) and the code-style
    skill/lint conventions (`.agents/skills/code-style`).
-3. **Expenditures** (next): schema, CRUD, table view, category breakdown
-   chart, category management (add/edit/archive, assign a color — §7.3).
-   Reuse the household-members query from `src/infrastructure/queries` for
-   attribution; add `src/infrastructure/{queries,hooks}` files for
+3. **Expenditures** — done. Schema, zod-validated CRUD via Server Actions,
+   table view filterable by date range/category, category breakdown chart,
+   category management (add/edit/archive, assign a color — §7.3). Reused
+   the household-members query from `src/infrastructure/queries` for
+   attribution; added `src/infrastructure/{queries,hooks}` files for
    transactions and categories following the income pattern.
 4. **Bills** — done. Schema (`last_paid_on` replaces the draft's `is_paid`
    boolean — see §11), zod-validated CRUD via Server Actions, list view
@@ -210,11 +211,24 @@ the relevant query key on success, instead of `router.refresh()`.
    bills (§7.4). Reuses the categories query/manager from the Expenditures
    phase; `getCategoryColor`/`CATEGORY_COLOR_PALETTE` moved from
    `expenditures/category-colors.ts` to `src/lib/category-colors.ts` since
-   Bills needed it too (§8's "organize by what's shared" rule).
-5. **Todos**: schema, CRUD, lists UI.
+   Bills needed it too (§8's "organize by what's shared" rule). Monthly
+   bills also support "due on the last day of the month" as a form toggle
+   rather than a schema field — see §11.
+5. **Todos** (next): schema already exists (`todo_lists`/`todo_items` in
+   `0001_init.sql`, RLS already in place) — this phase is CRUD + UI only,
+   no migration expected unless a gap turns up while building it. Follow
+   the established pattern: `infrastructure/queries/{todo-lists,todo-items}.ts`
+   + matching `use-get/create/update/delete-*` hooks, `todos/actions.ts`
+   (zod-validated, `requireHouseholdUser` per §5), a list-of-lists view with
+   add/check-off/delete items, optional assignee (reuse the household-members
+   query) and due date (§7.5). Sync approach: Supabase Realtime, see §11.
 6. **Dashboard**: pull income + bills + expenditure into the net cashflow
    overview — income's contribution is the same monthly-wage-÷12 + dated
-   "other" logic used on the Income page, not a raw sum of all rows.
+   "other" logic used on the Income page, not a raw sum of all rows. Bills'
+   contribution should use the same period-derived `isPaidThisPeriod`/
+   `nextDueDate` helpers from `bills/bill-schedule.ts` (not a raw sum of
+   `bills.amount`) so "unpaid this month" and "upcoming in 7/30 days" match
+   what the Bills page already shows.
 7. **Polish**: mobile responsiveness, dark mode, empty states.
 
 ## 11. Decisions
@@ -226,3 +240,5 @@ the relevant query key on success, instead of `router.refresh()`.
 - **Wage amount**: annual salary, before tax — not a monthly figure. Logged once per rate and re-logged only when it changes; the app divides by 12 for monthly cashflow, using each person's most recent wage entry regardless of the selected filter period. No historical effective-dating in v1 — a wage change doesn't retroactively recompute prior months' totals, the dashboard always reflects the current rate. Either person can also log extra ad-hoc "other" income for a given date (e.g. selling something) on top of the wage entry — that stays a literal, one-off, dated amount.
 - **Attribution**: every income row belongs to exactly one person (`user_id not null`) — there's no unattributed row; "joint" is a computed view (sum across both people), not a separate data category.
 - **Bill paid status**: `bills.last_paid_on` (a date) replaces the draft schema's `is_paid` boolean (migration `0004_bills_last_paid_on.sql`). "Resets next month for recurring bills" (§7.4) needs to happen without a scheduled job, so paid status is derived at read time from whether `last_paid_on` falls in the bill's current period — same calendar month for `monthly`, same calendar year for `yearly`, and permanent once set for `one_off` — instead of a stored flag an external process would have to flip back.
+- **Bill due day, "last day of the month"**: no separate flag or sentinel value — `nextDueDate` in `bills/bill-schedule.ts` already clamps any `due_day` to `min(due_day, daysInMonth)`, so storing `due_day = 31` is mathematically always the month's actual last day (28th/29th/30th/31st as applicable), never an approximation. The "Due on the last day of the month" checkbox in the bill form is purely a friendlier UI over that existing behavior — it just writes 31. Worth knowing before adding anything else that reads `due_day` (e.g. the Dashboard's upcoming-bills view): don't treat 31 as "literally the 31st", treat it through `nextDueDate`/`isPaidThisPeriod` so the last-day semantics carry through.
+- **Todos real-time sync**: Supabase Realtime (`postgres_changes` on `todo_lists`/`todo_items`), used purely as a cache-invalidation trigger — on event, invalidate the relevant TanStack Query key and let the normal fetcher refetch, rather than merging the realtime payload into the cache directly (avoids races with optimistic mutations). Keep TanStack Query's refetch-on-focus/reconnect as a fallback for missed socket events. Subscribe narrowly — scoped to the list(s) currently open in the UI, not a global firehose — so connection/message usage tracks what's on-screen and stays well within Supabase's free-tier Realtime limits (200 concurrent connections, 2M messages/month) even well beyond two users.
