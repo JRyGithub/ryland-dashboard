@@ -1,28 +1,44 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/server";
+import { getQueryClient } from "@/lib/query-client";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  fetchTransactions,
+  transactionKeys,
+} from "@/infrastructure/queries/transactions";
+import {
+  fetchCategories,
+  categoryKeys,
+} from "@/infrastructure/queries/categories";
+import {
+  fetchMembers,
+  memberKeys,
+} from "@/infrastructure/queries/household-members";
+import { ExpendituresClient } from "./expenditures-client";
 
-export default function ExpendituresPage() {
+const ExpendituresPage = async () => {
+  const supabase = await createClient();
+  const queryClient = getQueryClient();
+
+  await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: transactionKeys.all,
+      queryFn: () => fetchTransactions(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: categoryKeys.all,
+      queryFn: () => fetchCategories(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: memberKeys.all,
+      queryFn: () => fetchMembers(supabase),
+    }),
+  ]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Expenditures</h1>
-        <p className="text-sm text-muted-foreground">
-          Log and categorize household transactions (spec.md §7.3).
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Coming in phase 3</CardTitle>
-          <CardDescription>
-            Filterable transaction table, add/edit/delete form, category
-            management.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <ExpendituresClient />
+    </HydrationBoundary>
   );
-}
+};
+
+export default ExpendituresPage;
