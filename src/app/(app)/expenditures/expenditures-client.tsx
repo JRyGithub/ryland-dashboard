@@ -6,7 +6,7 @@ import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { TransactionFormDialog } from "./transaction-form";
 import { CategoryManager } from "./category-manager";
 import { CategoryBreakdownChart } from "./category-breakdown-chart";
-import { getCategoryColor } from "./category-colors";
+import { getCategoryColor } from "@/lib/category-colors";
 import type { TransactionRow } from "./types";
 import { useGetTransactions } from "@/infrastructure/hooks/use-get-transactions";
 import { useGetCategories } from "@/infrastructure/hooks/use-get-categories";

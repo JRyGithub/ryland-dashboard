@@ -12,7 +12,7 @@ import {
 } from "recharts";
 
 import type { CategoryRow, TransactionRow } from "./types";
-import { getCategoryColor } from "./category-colors";
+import { getCategoryColor } from "@/lib/category-colors";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/format";
 

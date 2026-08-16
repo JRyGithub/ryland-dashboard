@@ -92,8 +92,8 @@ bills (
   category_id uuid references categories(id),
   due_day int, -- day of month, for recurring
   frequency text not null check (frequency in ('monthly','yearly','one_off')),
-  due_date date, -- used when frequency = 'one_off' or for the next concrete due date
-  is_paid boolean default false,
+  due_date date, -- used when frequency = 'one_off' or as the yearly anchor date
+  last_paid_on date, -- replaces the earlier is_paid boolean draft, see §11
   created_by uuid references auth.users(id)
 )
 
@@ -203,7 +203,14 @@ the relevant query key on success, instead of `router.refresh()`.
    Reuse the household-members query from `src/infrastructure/queries` for
    attribution; add `src/infrastructure/{queries,hooks}` files for
    transactions and categories following the income pattern.
-4. **Bills**: schema, CRUD, due-date list, mark-as-paid.
+4. **Bills** — done. Schema (`last_paid_on` replaces the draft's `is_paid`
+   boolean — see §11), zod-validated CRUD via Server Actions, list view
+   sorted by next due date with overdue/due-soon badges, mark-as-paid
+   toggle that self-resets on the next calendar month/year for recurring
+   bills (§7.4). Reuses the categories query/manager from the Expenditures
+   phase; `getCategoryColor`/`CATEGORY_COLOR_PALETTE` moved from
+   `expenditures/category-colors.ts` to `src/lib/category-colors.ts` since
+   Bills needed it too (§8's "organize by what's shared" rule).
 5. **Todos**: schema, CRUD, lists UI.
 6. **Dashboard**: pull income + bills + expenditure into the net cashflow
    overview — income's contribution is the same monthly-wage-÷12 + dated
@@ -218,3 +225,4 @@ the relevant query key on success, instead of `router.refresh()`.
 - **Budgeting model**: driven by income vs. bills vs. expenditure (net cashflow), not fixed per-category caps.
 - **Wage amount**: annual salary, before tax — not a monthly figure. Logged once per rate and re-logged only when it changes; the app divides by 12 for monthly cashflow, using each person's most recent wage entry regardless of the selected filter period. No historical effective-dating in v1 — a wage change doesn't retroactively recompute prior months' totals, the dashboard always reflects the current rate. Either person can also log extra ad-hoc "other" income for a given date (e.g. selling something) on top of the wage entry — that stays a literal, one-off, dated amount.
 - **Attribution**: every income row belongs to exactly one person (`user_id not null`) — there's no unattributed row; "joint" is a computed view (sum across both people), not a separate data category.
+- **Bill paid status**: `bills.last_paid_on` (a date) replaces the draft schema's `is_paid` boolean (migration `0004_bills_last_paid_on.sql`). "Resets next month for recurring bills" (§7.4) needs to happen without a scheduled job, so paid status is derived at read time from whether `last_paid_on` falls in the bill's current period — same calendar month for `monthly`, same calendar year for `yearly`, and permanent once set for `one_off` — instead of a stored flag an external process would have to flip back.

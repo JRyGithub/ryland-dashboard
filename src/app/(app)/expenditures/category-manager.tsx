@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon } from "lucide-react";
 
 import type { CategoryRow } from "./types";
-import { CATEGORY_COLOR_PALETTE, getCategoryColor } from "./category-colors";
+import { CATEGORY_COLOR_PALETTE, getCategoryColor } from "@/lib/category-colors";
 import { useCreateCategory } from "@/infrastructure/hooks/use-create-category";
 import { useUpdateCategory } from "@/infrastructure/hooks/use-update-category";
 import { useSetCategoryArchived } from "@/infrastructure/hooks/use-set-category-archived";

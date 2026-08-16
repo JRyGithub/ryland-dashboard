@@ -1,28 +1,33 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/server";
+import { getQueryClient } from "@/lib/query-client";
+import { fetchBills, billKeys } from "@/infrastructure/queries/bills";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  fetchCategories,
+  categoryKeys,
+} from "@/infrastructure/queries/categories";
+import { BillsClient } from "./bills-client";
 
-export default function BillsPage() {
+const BillsPage = async () => {
+  const supabase = await createClient();
+  const queryClient = getQueryClient();
+
+  await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: billKeys.all,
+      queryFn: () => fetchBills(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: categoryKeys.all,
+      queryFn: () => fetchCategories(supabase),
+    }),
+  ]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Bills</h1>
-        <p className="text-sm text-muted-foreground">
-          Recurring and one-off bills, with due dates and paid status
-          (spec.md §7.4).
-        </p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Coming in phase 4</CardTitle>
-          <CardDescription>
-            Bill list with due dates, mark-as-paid toggle, upcoming view.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <BillsClient />
+    </HydrationBoundary>
   );
-}
+};
+
+export default BillsPage;
