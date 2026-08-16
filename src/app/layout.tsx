@@ -15,10 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Family Dashboard",
+  title: "Ryland Family Dashboard",
   description: "Household income, expenditure, bills, and todos.",
   appleWebApp: {
-    title: "Dashboard",
+    title: "Ryland Family Dashboard",
     statusBarStyle: "default",
   },
 };
@@ -32,6 +32,7 @@ const RootLayout = ({ children }: LayoutProps<"/">) => {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col">
         <Providers>

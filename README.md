@@ -1,4 +1,4 @@
-# Family Dashboard
+# Ryland Family Dashboard
 
 Household income, expenditure, bills, and shared todos. See [spec.md](./spec.md) for the full design.
 

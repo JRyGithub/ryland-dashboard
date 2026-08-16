@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 const manifest = (): MetadataRoute.Manifest => ({
-  name: "Family Dashboard",
+  name: "Ryland Family Dashboard",
   short_name: "Dashboard",
   description: "Household income, expenditure, bills, and todos.",
   start_url: "/",
