@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { IncomeFormDialog } from "./income-form";
+import { monthlyWageByPerson } from "./income-schedule";
 import type { IncomeRow } from "./types";
 import { useGetIncome } from "@/infrastructure/hooks/use-get-income";
 import { useGetHouseholdMembers } from "@/infrastructure/hooks/use-get-household-members";
@@ -126,19 +127,7 @@ export const IncomeClient = () => {
   // ongoing rate, not a per-month payment, so cashflow uses each person's
   // most recent wage entry / 12 regardless of the year/month filter — the
   // filter only narrows which "other" (one-off) entries count.
-  const monthlyWageByPerson = useMemo(() => {
-    const latestWageRows = [...income]
-      .filter((row) => row.kind === "wage")
-      .sort((a, b) => b.received_on.localeCompare(a.received_on));
-
-    const map = new Map<string, number>();
-    for (const row of latestWageRows) {
-      if (!map.has(row.user_id)) {
-        map.set(row.user_id, Number(row.amount) / 12);
-      }
-    }
-    return map;
-  }, [income]);
+  const wageByPerson = useMemo(() => monthlyWageByPerson(income), [income]);
 
   const otherFiltered = useMemo(
     () => periodFiltered.filter((row) => row.kind === "other"),
@@ -146,7 +135,7 @@ export const IncomeClient = () => {
   );
 
   const wageTotal = members.reduce(
-    (total, member) => total + (monthlyWageByPerson.get(member.user_id) ?? 0),
+    (total, member) => total + (wageByPerson.get(member.user_id) ?? 0),
     0,
   );
   const otherTotal = sum(otherFiltered);
@@ -268,7 +257,7 @@ export const IncomeClient = () => {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {members.map((member) => {
-              const wage = monthlyWageByPerson.get(member.user_id) ?? 0;
+              const wage = wageByPerson.get(member.user_id) ?? 0;
               const other = sum(
                 otherFiltered.filter((row) => row.user_id === member.user_id),
               );

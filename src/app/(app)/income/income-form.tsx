@@ -214,7 +214,7 @@ export const IncomeFormDialog = ({
               />
               {kind === "wage" && !errors.amount && (
                 <p className="text-xs text-muted-foreground">
-                  Annual salary, before tax
+                  Annual salary, after tax
                 </p>
               )}
               {errors.amount && (

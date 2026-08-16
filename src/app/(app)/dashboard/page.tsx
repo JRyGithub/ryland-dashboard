@@ -1,53 +1,70 @@
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { createClient } from "@/lib/supabase/server";
+import { getQueryClient } from "@/lib/query-client";
+import { fetchIncome, incomeKeys } from "@/infrastructure/queries/income";
+import { fetchBills, billKeys } from "@/infrastructure/queries/bills";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  fetchTransactions,
+  transactionKeys,
+} from "@/infrastructure/queries/transactions";
+import {
+  fetchCategories,
+  categoryKeys,
+} from "@/infrastructure/queries/categories";
+import {
+  fetchMembers,
+  memberKeys,
+} from "@/infrastructure/queries/household-members";
+import {
+  fetchTodoLists,
+  todoListKeys,
+} from "@/infrastructure/queries/todo-lists";
+import {
+  fetchTodoItems,
+  todoItemKeys,
+} from "@/infrastructure/queries/todo-items";
+import { DashboardClient } from "./dashboard-client";
 
-const widgets = [
-  {
-    title: "Cashflow summary",
-    description: "Income vs. bills vs. expenditure, this month and trend.",
-  },
-  {
-    title: "Income breakdown",
-    description: "Joint total, per-person split, wage vs. other.",
-  },
-  {
-    title: "Spend by category",
-    description: "Where the money went this month.",
-  },
-  {
-    title: "Upcoming bills",
-    description: "Due in the next 7/30 days, unpaid highlighted.",
-  },
-  {
-    title: "Todos",
-    description: "Open item count per list.",
-  },
-];
+const DashboardPage = async () => {
+  const supabase = await createClient();
+  const queryClient = getQueryClient();
 
-export default function DashboardPage() {
+  await Promise.all([
+    queryClient.prefetchQuery({
+      queryKey: incomeKeys.all,
+      queryFn: () => fetchIncome(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: billKeys.all,
+      queryFn: () => fetchBills(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: transactionKeys.all,
+      queryFn: () => fetchTransactions(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: categoryKeys.all,
+      queryFn: () => fetchCategories(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: memberKeys.all,
+      queryFn: () => fetchMembers(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: todoListKeys.all,
+      queryFn: () => fetchTodoLists(supabase),
+    }),
+    queryClient.prefetchQuery({
+      queryKey: todoItemKeys.all,
+      queryFn: () => fetchTodoItems(supabase),
+    }),
+  ]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Overview widgets land here once Income, Expenditures, and Bills are
-          built out (spec.md §7.1, §10).
-        </p>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {widgets.map((widget) => (
-          <Card key={widget.title}>
-            <CardHeader>
-              <CardTitle className="text-base">{widget.title}</CardTitle>
-              <CardDescription>{widget.description}</CardDescription>
-            </CardHeader>
-          </Card>
-        ))}
-      </div>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <DashboardClient />
+    </HydrationBoundary>
   );
-}
+};
+
+export default DashboardPage;

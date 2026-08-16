@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 
 import { BillFormDialog } from "./bill-form";
-import { nextDueDate, isPaidThisPeriod } from "./bill-schedule";
+import { nextDueDate, isPaidThisPeriod, daysUntil } from "./bill-schedule";
 import { getCategoryColor } from "@/lib/category-colors";
 import type { BillRow } from "./types";
 import { useGetBills } from "@/infrastructure/hooks/use-get-bills";
@@ -45,12 +45,6 @@ const frequencyLabels = {
 } as const;
 
 const DUE_SOON_DAYS = 7;
-
-const daysUntil = (dateIso: string, today: Date) => {
-  const due = new Date(`${dateIso}T00:00:00`);
-  const diffMs = due.getTime() - new Date(today.toDateString()).getTime();
-  return Math.round(diffMs / 86_400_000);
-};
 
 export const BillsClient = () => {
   const { data: categories = [] } = useGetCategories();

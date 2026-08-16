@@ -2,6 +2,12 @@ import type { BillFrequency } from "@/infrastructure/queries/bills";
 
 const toIso = (date: Date) => date.toISOString().slice(0, 10);
 
+export const daysUntil = (dateIso: string, today: Date) => {
+  const due = new Date(`${dateIso}T00:00:00`);
+  const diffMs = due.getTime() - new Date(today.toDateString()).getTime();
+  return Math.round(diffMs / 86_400_000);
+};
+
 const clampedMonthDate = (year: number, month: number, day: number) => {
   const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
   return new Date(year, month, Math.min(day, lastDayOfMonth));
@@ -73,4 +79,29 @@ export const isPaidThisPeriod = (
     );
   }
   return paidOn.getFullYear() === today.getFullYear();
+};
+
+// Bill amount attributable to a given calendar month, for the Dashboard's
+// cashflow summary/trend (spec.md §10 phase 6) — monthly bills count every
+// month, yearly bills count only in their anchor month (every year),
+// one_off bills count only in their actual due month. Independent of paid
+// status: a paid bill still represents money that left the household that
+// period.
+export const monthlyBillTotal = (
+  bills: { amount: string; frequency: BillFrequency; dueDate: string | null }[],
+  year: number,
+  month: number,
+): number => {
+  return bills.reduce((total, bill) => {
+    if (bill.frequency === "monthly") return total + Number(bill.amount);
+    if (!bill.dueDate) return total;
+
+    const due = new Date(`${bill.dueDate}T00:00:00`);
+    if (bill.frequency === "yearly") {
+      return due.getMonth() === month - 1 ? total + Number(bill.amount) : total;
+    }
+    return due.getFullYear() === year && due.getMonth() === month - 1
+      ? total + Number(bill.amount)
+      : total;
+  }, 0);
 };
