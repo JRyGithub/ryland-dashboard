@@ -122,9 +122,35 @@ export const IncomeClient = () => {
       .sort((a, b) => b.received_on.localeCompare(a.received_on));
   }, [periodFiltered, personFilter]);
 
-  const jointTotal = sum(periodFiltered);
-  const wageTotal = sum(periodFiltered.filter((row) => row.kind === "wage"));
-  const otherTotal = sum(periodFiltered.filter((row) => row.kind === "other"));
+  // Wage amount = annual salary, before tax (see income-form.tsx). It's an
+  // ongoing rate, not a per-month payment, so cashflow uses each person's
+  // most recent wage entry / 12 regardless of the year/month filter — the
+  // filter only narrows which "other" (one-off) entries count.
+  const monthlyWageByPerson = useMemo(() => {
+    const latestWageRows = [...income]
+      .filter((row) => row.kind === "wage")
+      .sort((a, b) => b.received_on.localeCompare(a.received_on));
+
+    const map = new Map<string, number>();
+    for (const row of latestWageRows) {
+      if (!map.has(row.user_id)) {
+        map.set(row.user_id, Number(row.amount) / 12);
+      }
+    }
+    return map;
+  }, [income]);
+
+  const otherFiltered = useMemo(
+    () => periodFiltered.filter((row) => row.kind === "other"),
+    [periodFiltered],
+  );
+
+  const wageTotal = members.reduce(
+    (total, member) => total + (monthlyWageByPerson.get(member.user_id) ?? 0),
+    0,
+  );
+  const otherTotal = sum(otherFiltered);
+  const jointTotal = wageTotal + otherTotal;
 
   const openAddDialog = () => {
     setEditingIncome(null);
@@ -226,7 +252,7 @@ export const IncomeClient = () => {
                 </p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Wage</p>
+                <p className="text-xs text-muted-foreground">Wage (monthly)</p>
                 <p className="text-2xl font-semibold">
                   {formatCurrency(wageTotal)}
                 </p>
@@ -242,8 +268,9 @@ export const IncomeClient = () => {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             {members.map((member) => {
-              const rows = periodFiltered.filter(
-                (row) => row.user_id === member.user_id,
+              const wage = monthlyWageByPerson.get(member.user_id) ?? 0;
+              const other = sum(
+                otherFiltered.filter((row) => row.user_id === member.user_id),
               );
               return (
                 <Card key={member.user_id}>
@@ -256,23 +283,19 @@ export const IncomeClient = () => {
                     <div>
                       <p className="text-xs text-muted-foreground">Total</p>
                       <p className="text-2xl font-semibold">
-                        {formatCurrency(sum(rows))}
+                        {formatCurrency(wage + other)}
                       </p>
                     </div>
                     <div>
-                      <p className="text-xs text-muted-foreground">Wage</p>
+                      <p className="text-xs text-muted-foreground">Wage (monthly)</p>
                       <p className="text-2xl font-semibold">
-                        {formatCurrency(
-                          sum(rows.filter((row) => row.kind === "wage")),
-                        )}
+                        {formatCurrency(wage)}
                       </p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Other</p>
                       <p className="text-2xl font-semibold">
-                        {formatCurrency(
-                          sum(rows.filter((row) => row.kind === "other")),
-                        )}
+                        {formatCurrency(other)}
                       </p>
                     </div>
                   </CardContent>
@@ -320,6 +343,11 @@ export const IncomeClient = () => {
                     </TableCell>
                     <TableCell className="text-right font-medium">
                       {formatCurrency(row.amount)}
+                      {row.kind === "wage" && (
+                        <div className="text-xs font-normal text-muted-foreground">
+                          {formatCurrency(Number(row.amount) / 12)}/mo
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">

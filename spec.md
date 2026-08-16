@@ -29,8 +29,14 @@ A private, two-user web app for tracking household finances (expenditures, recur
 | Styling | Tailwind CSS + shadcn/ui |
 | Charts | Recharts (or Tremor, built on Recharts) |
 | Forms/validation | react-hook-form + zod |
+| Data fetching / cache | TanStack Query v5 (`src/infrastructure/hooks` + `src/infrastructure/queries`) |
 
 Supabase is provisioned via the Vercel Marketplace integration so env vars sync automatically between the two.
+
+Code conventions (arrow functions, no blank lines in returned JSX, the
+TanStack Query hook pattern, zod-validated forms, prefer destructuring) are
+documented as an agent skill at `.agents/skills/code-style` rather than
+here — that's the up-to-date reference when writing or reviewing app code.
 
 ## 5. Auth & Access Model
 
@@ -63,8 +69,8 @@ income (
   user_id uuid not null references auth.users(id), -- whose income this is; always attributed to one person
   kind text not null check (kind in ('wage','other')),
   label text, -- e.g. "August salary", "Sold old bike", "Freelance invoice"
-  amount numeric(10,2) not null,
-  received_on date not null, -- for wages, typically 1st of the month; for other, the actual date
+  amount numeric(10,2) not null, -- kind='wage': gross ANNUAL salary, before tax. kind='other': the literal one-off amount.
+  received_on date not null, -- kind='wage': when this rate took effect. kind='other': the actual date.
   created_by uuid references auth.users(id),
   created_at timestamptz default now()
 )
@@ -119,10 +125,12 @@ todo_items (
 - Open todo count per list.
 
 ### 7.2 Income
-- Log a wage entry per person per month (e.g. "Josh — August 2026 — £X"); either of you can add extra entries for a given month (e.g. a one-off sale, side income) beyond the standard wage.
+- **Wage** entries record gross **annual** salary, before tax (e.g. "Josh — £45,000/yr, effective Jan 2026") — logged once and re-logged only when it changes, not every month. Cashflow always uses each person's most recent wage entry ÷ 12 as their ongoing monthly contribution, independent of whatever year/month is selected on the page.
+- **Other** entries are one-off, dated income (a bonus, a sale, freelance income, etc.) and are summed within whichever year/month is selected, same as any normal transaction.
+- Either of you can log an entry for either person — data is household-shared, not restricted to "your own" income.
 - Every entry is attributed to one person (`user_id`) — no anonymous/unattributed entries.
 - View toggle: **joint** (combined household total) vs. **per-person** (your income vs. your wife's, side by side).
-- Table view filterable by person / month / year, editable/deletable.
+- Table view filterable by person / month / year, editable/deletable; wage rows show their £/mo equivalent alongside the raw annual figure.
 
 ### 7.3 Expenditures
 - Table of transactions, filterable by date range / category.
@@ -150,12 +158,28 @@ Browser (you / wife)
    │  HTTPS
    ▼
 Next.js app (Vercel)
-   │  server actions / route handlers
+   │  Server Components prefetch (SSR) → TanStack Query cache, hydrated
+   │  client components read/refetch via src/infrastructure/hooks,
+   │  mutate via Server Actions (zod-validated) + cache invalidation
    ▼
 Supabase (Postgres + Auth + RLS)
 ```
 
-No separate backend service — Next.js server actions talk to Supabase directly using the authenticated user's session (RLS enforces access, not app-level checks alone).
+No separate backend service — Next.js talks to Supabase directly using the
+authenticated user's session (RLS enforces access, not app-level checks
+alone).
+
+Reads go through TanStack Query rather than being fetched inline in
+components: a Server Component page prefetches with the server Supabase
+client and hands off via `HydrationBoundary`, and client components read
+(and later refetch/revalidate) through a named hook in
+`src/infrastructure/hooks` (`useGetIncome`, `useGetHouseholdMembers`, ...),
+backed by a plain fetcher + query key factory in `src/infrastructure/queries`
+— organized by the thing they fetch, not by feature, since things like
+household members are needed across multiple features. Mutations stay
+Server Actions colocated with each feature (e.g. `income/actions.ts`); a
+`use<Verb><Thing>` hook wraps the action in `useMutation` and invalidates
+the relevant query key on success, instead of `router.refresh()`.
 
 ## 9. Deployment
 
@@ -164,12 +188,26 @@ No separate backend service — Next.js server actions talk to Supabase directly
 
 ## 10. Phased Plan
 
-1. **Scaffold**: Next.js + Tailwind + shadcn, Supabase project, auth wired up, seed 2 accounts.
-2. **Income**: schema, CRUD, per-person/month table view.
-3. **Expenditures**: schema, CRUD, table view, category breakdown chart.
+1. **Scaffold** — done. Next.js + Tailwind + shadcn (on Base UI), Supabase
+   project, auth wired up (username-based login, forgot/reset password), 2
+   accounts seeded.
+2. **Income** — done. Schema, zod-validated CRUD via Server Actions,
+   per-person/month table view, joint vs. per-person summary, wage logged as
+   annual salary with the app computing the ÷12 monthly contribution (§7.2,
+   §11). Also established this phase, and expected to carry forward into
+   every later phase: the TanStack Query data-fetching pattern
+   (`src/infrastructure/{hooks,queries}`, see §8) and the code-style
+   skill/lint conventions (`.agents/skills/code-style`).
+3. **Expenditures** (next): schema, CRUD, table view, category breakdown
+   chart, category management (add/edit/archive, assign a color — §7.3).
+   Reuse the household-members query from `src/infrastructure/queries` for
+   attribution; add `src/infrastructure/{queries,hooks}` files for
+   transactions and categories following the income pattern.
 4. **Bills**: schema, CRUD, due-date list, mark-as-paid.
 5. **Todos**: schema, CRUD, lists UI.
-6. **Dashboard**: pull income + bills + expenditure into the net cashflow overview.
+6. **Dashboard**: pull income + bills + expenditure into the net cashflow
+   overview — income's contribution is the same monthly-wage-÷12 + dated
+   "other" logic used on the Income page, not a raw sum of all rows.
 7. **Polish**: mobile responsiveness, dark mode, empty states.
 
 ## 11. Decisions
@@ -178,5 +216,5 @@ No separate backend service — Next.js server actions talk to Supabase directly
 - **Bill reminders**: no notifications in v1; candidate for v2.
 - **Data seed**: starting from zero, no historical import.
 - **Budgeting model**: driven by income vs. bills vs. expenditure (net cashflow), not fixed per-category caps.
-- **Wage cadence**: monthly for both; either person can also log extra ad-hoc income for a given month (e.g. selling something) on top of the standard wage entry.
+- **Wage amount**: annual salary, before tax — not a monthly figure. Logged once per rate and re-logged only when it changes; the app divides by 12 for monthly cashflow, using each person's most recent wage entry regardless of the selected filter period. No historical effective-dating in v1 — a wage change doesn't retroactively recompute prior months' totals, the dashboard always reflects the current rate. Either person can also log extra ad-hoc "other" income for a given date (e.g. selling something) on top of the wage entry — that stays a literal, one-off, dated amount.
 - **Attribution**: every income row belongs to exactly one person (`user_id not null`) — there's no unattributed row; "joint" is a computed view (sum across both people), not a separate data category.
