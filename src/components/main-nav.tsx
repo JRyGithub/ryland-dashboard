@@ -36,11 +36,11 @@ const links = [
 ];
 
 const navItemBase =
-  "flex-1 flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[0.7rem] font-medium transition-colors sm:flex-none sm:flex-row sm:justify-center sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm";
+  "flex-1 flex-col items-center gap-0.5 rounded-none border-2 border-transparent px-1 py-1.5 text-[0.7rem] font-bold transition-colors sm:flex-none sm:flex-row sm:justify-center sm:gap-1.5 sm:px-3 sm:py-2 sm:text-sm";
 
 const navItemState = (active: boolean) =>
   active
-    ? "bg-primary text-primary-foreground"
+    ? "border-border bg-primary text-primary-foreground shadow-brutal-sm"
     : "text-muted-foreground hover:bg-accent hover:text-accent-foreground";
 
 export const MainNav = () => {

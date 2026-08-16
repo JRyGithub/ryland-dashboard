@@ -26,10 +26,10 @@ export default async function AppLayout({
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b">
+      <header className="border-b-2 border-border">
         <div className="mx-auto max-w-6xl px-4 py-3">
           <div className="flex items-center justify-between gap-4">
-            <span className="shrink-0 text-lg font-semibold">
+            <span className="shrink-0 font-heading text-lg font-extrabold tracking-tight">
               Ryland Family Dashboard
             </span>
             <div className="hidden shrink-0 items-center gap-3 sm:flex">

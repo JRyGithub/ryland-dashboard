@@ -137,7 +137,7 @@ const CategoryFormDialog = ({
                 <button
                   key={preset}
                   type="button"
-                  className="size-6 rounded-full ring-1 ring-foreground/10"
+                  className="size-6 rounded-full border-2 border-border"
                   style={{ backgroundColor: preset }}
                   onClick={() => form.setValue("color", preset)}
                   aria-label={`Use color ${preset}`}
@@ -205,7 +205,7 @@ export const CategoryManager = ({
             {categories.map((category, index) => (
               <div
                 key={category.id}
-                className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5"
+                className="flex items-center gap-2 rounded-none border-2 border-border px-2.5 py-1.5"
               >
                 <span
                   className="size-3 rounded-full"
